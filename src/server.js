@@ -5,6 +5,10 @@ import cors from "cors";
 import announcementsRouter from "./routes/announcements.js";
 import facilitiesRouter from "./routes/facilities.js";
 import reservationsRouter from "./routes/reservations.js";
+import maintenanceTicketsRouter from "./routes/maintenanceTickets.js";
+import billsRouter from "./routes/bills.js";
+import paymentCardsRouter from "./routes/paymentCards.js";
+import visitorsRouter from "./routes/visitors.js";
 
 dotenv.config();
 const app = express();
@@ -16,6 +20,10 @@ app.use(express.json());
 app.use("/api/announcements", announcementsRouter);
 app.use("/api/facilities", facilitiesRouter);
 app.use("/api/reservations", reservationsRouter);
+app.use("/api/maintenance_tickets", maintenanceTicketsRouter);
+app.use("/api/bills", billsRouter);
+app.use("/api/payment_cards", paymentCardsRouter);
+app.use("/api/visitors", visitorsRouter);
 
 app.listen(3000, "0.0.0.0", () => {
   console.log("Server is running on port 3000");
