@@ -5,12 +5,12 @@ const reservationSchema = new mongoose.Schema(
     facilityId: {
       type: String,
       required: true,
-      ref: "Facility", // reference to Facility schema
+      ref: "Facility",
     },
     residentId: {
       type: String,
       required: true,
-      ref: "Resident", // if you have a Resident model
+      ref: "User",
     },
     date: {
       type: Date,
