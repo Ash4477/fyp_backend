@@ -2,6 +2,11 @@ import mongoose from "mongoose";
 
 const visitorSchema = new mongoose.Schema(
   {
+    host: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
     name: { type: String, required: true },
     phoneNumber: { type: String, required: true },
     visitDate: { type: Date, required: true },
