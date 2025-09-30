@@ -1,7 +1,12 @@
+import path from "path";
+import { fileURLToPath } from "url";
 import express from "express";
 import dotenv from "dotenv";
 import connectDB from "./config/db.js";
 import cors from "cors";
+import cookieParser from "cookie-parser";
+import ErrorHandler from "./middlewares/error.js";
+import usersRouter from "./routes/users.js";
 import announcementsRouter from "./routes/announcements.js";
 import facilitiesRouter from "./routes/facilities.js";
 import reservationsRouter from "./routes/reservations.js";
@@ -14,9 +19,16 @@ dotenv.config();
 const app = express();
 connectDB();
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+app.use("/uploads", express.static(path.join(__dirname, "..", "uploads")));
+
 app.use(cors());
 app.use(express.json());
+app.use(cookieParser());
 
+app.use("/api/users", usersRouter);
 app.use("/api/announcements", announcementsRouter);
 app.use("/api/facilities", facilitiesRouter);
 app.use("/api/reservations", reservationsRouter);
@@ -24,6 +36,8 @@ app.use("/api/maintenance_tickets", maintenanceTicketsRouter);
 app.use("/api/bills", billsRouter);
 app.use("/api/payment_cards", paymentCardsRouter);
 app.use("/api/visitors", visitorsRouter);
+
+app.use(ErrorHandler);
 
 app.listen(3000, "0.0.0.0", () => {
   console.log("Server is running on port 3000");
