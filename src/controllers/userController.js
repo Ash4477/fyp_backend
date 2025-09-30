@@ -1,0 +1,338 @@
+import fs from "node:fs";
+import path from "node:path";
+import User from "../models/user.js";
+import sendMail from "../utils/sendMail.js";
+import ErrorHandler from "../utils/ErrorHandler.js";
+import catchAsyncErrors from "../middlewares/catchAsyncErrors.js";
+import sendToken from "../utils/jwtToken.js";
+
+// Temporary storage for activation codes (in production, use Redis or database)
+const activationCodes = new Map();
+
+// Create user (registration with email activation)
+const createUser = catchAsyncErrors(async (req, res, next) => {
+  const { name, email, password, phoneNumber, unitNumber } = req.body;
+
+  const userEmail = await User.findOne({ email });
+
+  if (userEmail) {
+    if (req.file) {
+      const filePath = path.join("uploads", req.file.filename);
+      fs.unlink(filePath, (err) => {
+        if (err) console.error("Error deleting file:", err);
+      });
+    }
+    return next(new ErrorHandler("User already exists", 400));
+  }
+
+  const profilePicture = req.file
+    ? path.join("uploads", req.file.filename)
+    : null;
+
+  const user = {
+    name,
+    email,
+    password,
+    phoneNumber,
+    unitNumber,
+    profilePicture,
+  };
+
+  // Generate 6-digit activation code
+  const activationCode = Math.floor(100000 + Math.random() * 900000).toString();
+
+  // Store activation code with user data (expires in 10 minutes)
+  activationCodes.set(email, {
+    code: activationCode,
+    userData: user,
+    expiresAt: Date.now() + 10 * 60 * 1000, // 10 minutes
+  });
+
+  // Auto-cleanup after expiration
+  setTimeout(() => {
+    activationCodes.delete(email);
+  }, 10 * 60 * 1000);
+
+  await sendMail({
+    email: user.email,
+    subject: "Activate your account",
+    text: `Hello ${user.name},\n\nYour activation code is: ${activationCode}\n\nThis code will expire in 10 minutes.\n\nPlease enter this code in the app to activate your account.`,
+  });
+
+  res.status(201).json({
+    success: true,
+    message: `Please check your email: ${user.email} for the activation code.`,
+  });
+});
+
+// Resend activation code
+const resendActivationCode = catchAsyncErrors(async (req, res, next) => {
+  const { email } = req.body;
+
+  if (!email) {
+    return next(new ErrorHandler("Please provide email", 400));
+  }
+
+  // Check if there's existing activation data
+  const existingData = activationCodes.get(email);
+  if (!existingData) {
+    return next(
+      new ErrorHandler("No pending activation found for this email", 400)
+    );
+  }
+
+  // Check if user already exists
+  const user = await User.findOne({ email });
+  if (user) {
+    activationCodes.delete(email);
+    return next(new ErrorHandler("User already exists", 400));
+  }
+
+  // Generate new 6-digit activation code
+  const activationCode = Math.floor(100000 + Math.random() * 900000).toString();
+
+  // Update activation code with user data (expires in 10 minutes)
+  activationCodes.set(email, {
+    code: activationCode,
+    userData: existingData.userData,
+    expiresAt: Date.now() + 10 * 60 * 1000, // 10 minutes
+  });
+
+  // Auto-cleanup after expiration
+  setTimeout(() => {
+    activationCodes.delete(email);
+  }, 10 * 60 * 1000);
+
+  await sendMail({
+    email: email,
+    subject: "New Activation Code",
+    text: `Hello ${existingData.userData.name},\n\nYour new activation code is: ${activationCode}\n\nThis code will expire in 10 minutes.\n\nPlease enter this code in the app to activate your account.`,
+  });
+
+  res.status(200).json({
+    success: true,
+    message: `New activation code sent to ${email}`,
+  });
+});
+
+// Activate user account
+const activateUser = catchAsyncErrors(async (req, res, next) => {
+  const { email, activationCode } = req.body;
+
+  if (!email || !activationCode) {
+    return next(
+      new ErrorHandler("Please provide email and activation code", 400)
+    );
+  }
+
+  // Get stored activation data
+  const activationData = activationCodes.get(email);
+
+  if (!activationData) {
+    return next(new ErrorHandler("Activation code expired or invalid", 400));
+  }
+
+  // Check if code has expired
+  if (Date.now() > activationData.expiresAt) {
+    activationCodes.delete(email);
+    return next(new ErrorHandler("Activation code has expired", 400));
+  }
+
+  // Verify activation code
+  if (activationData.code !== activationCode) {
+    return next(new ErrorHandler("Invalid activation code", 400));
+  }
+
+  // Check if user already exists
+  let user = await User.findOne({ email });
+  if (user) {
+    activationCodes.delete(email);
+    return next(new ErrorHandler("User already exists", 400));
+  }
+
+  // Create user with stored data
+  const { name, password, phoneNumber, unitNumber, profilePicture } =
+    activationData.userData;
+  user = await User.create({
+    name,
+    email,
+    password,
+    phoneNumber,
+    unitNumber,
+    profilePicture,
+  });
+
+  // Clean up activation code
+  activationCodes.delete(email);
+
+  // Remove password from response
+  user.password = undefined;
+
+  sendToken(user, 201, res);
+});
+
+// Login user
+const loginUser = catchAsyncErrors(async (req, res, next) => {
+  const { email, password } = req.body;
+
+  if (!email || !password) {
+    return next(new ErrorHandler("Please provide email and password", 400));
+  }
+
+  const user = await User.findOne({ email }).select("+password");
+  if (!user) {
+    return next(new ErrorHandler("Invalid email or password", 401));
+  }
+
+  const isPasswordValid = await user.comparePassword(password);
+  if (!isPasswordValid) {
+    return next(new ErrorHandler("Invalid email or password", 401));
+  }
+
+  sendToken(user, 200, res);
+});
+
+// Logout user
+const logoutUser = catchAsyncErrors(async (req, res, next) => {
+  res.cookie("token", null, {
+    expires: new Date(Date.now()),
+    httpOnly: true,
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Logged out successfully",
+  });
+});
+
+// Get logged in user details
+const getUserInfo = catchAsyncErrors(async (req, res, next) => {
+  const user = await User.findById(req.user.id);
+  if (!user) {
+    return next(new ErrorHandler("User not found", 404));
+  }
+  res.status(200).json({
+    success: true,
+    user,
+  });
+});
+
+// Update user info
+const updateUserInfo = catchAsyncErrors(async (req, res, next) => {
+  const { name, email, phoneNumber, unitNumber } = req.body;
+
+  const user = await User.findById(req.user.id);
+  if (!user) {
+    return next(new ErrorHandler("User not found", 404));
+  }
+
+  if (name) user.name = name;
+  if (email) user.email = email;
+  if (phoneNumber) user.phoneNumber = phoneNumber;
+  if (unitNumber) user.unitNumber = unitNumber;
+
+  await user.save();
+
+  res.status(200).json({
+    success: true,
+    user,
+  });
+});
+
+// Update profile picture
+const updateProfilePicture = catchAsyncErrors(async (req, res, next) => {
+  const existUser = await User.findById(req.user.id);
+
+  if (existUser.profilePicture) {
+    const existAvatarPath = existUser.profilePicture;
+    if (fs.existsSync(existAvatarPath)) {
+      fs.unlinkSync(existAvatarPath);
+    }
+  }
+
+  const fileUrl = path.join("uploads", req.file.filename);
+  const user = await User.findByIdAndUpdate(
+    req.user.id,
+    { profilePicture: fileUrl },
+    { new: true }
+  );
+
+  res.status(200).json({
+    success: true,
+    user,
+  });
+});
+
+// Update emergency contact
+const updateEmergencyContact = catchAsyncErrors(async (req, res, next) => {
+  const { name, phoneNumber, relationship } = req.body;
+
+  const user = await User.findById(req.user.id);
+  if (!user) {
+    return next(new ErrorHandler("User not found", 404));
+  }
+
+  user.emergencyContact = {
+    name,
+    phoneNumber,
+    relationship,
+  };
+
+  await user.save();
+
+  res.status(200).json({
+    success: true,
+    user,
+  });
+});
+
+// Change password
+const changePassword = catchAsyncErrors(async (req, res, next) => {
+  const { oldPassword, newPassword } = req.body;
+
+  if (!oldPassword || !newPassword) {
+    return next(new ErrorHandler("Please provide old and new password", 400));
+  }
+
+  const user = await User.findById(req.user.id).select("+password");
+  const isOldPasswordValid = await user.comparePassword(oldPassword);
+
+  if (!isOldPasswordValid) {
+    return next(new ErrorHandler("Incorrect old password", 400));
+  }
+
+  user.password = newPassword;
+  await user.save();
+
+  res.status(200).json({
+    success: true,
+    message: "Password updated successfully",
+  });
+});
+
+// Get user by ID (public)
+const getUserById = catchAsyncErrors(async (req, res, next) => {
+  const user = await User.findById(req.params.id);
+  if (!user) {
+    return next(new ErrorHandler("User not found", 404));
+  }
+
+  res.status(200).json({
+    success: true,
+    user,
+  });
+});
+
+export {
+  createUser,
+  activateUser,
+  resendActivationCode,
+  loginUser,
+  logoutUser,
+  getUserInfo,
+  updateUserInfo,
+  updateProfilePicture,
+  updateEmergencyContact,
+  changePassword,
+  getUserById,
+};
