@@ -1,19 +1,17 @@
 import Visitor from "../models/visitor.js";
+import catchAsyncErrors from "../middlewares/catchAsyncErrors.js";
+import ErrorHandler from "../utils/ErrorHandler.js";
 
-const getAllVisitors = async (req, res) => {
-  try {
-    const visitors = await Visitor.find();
-    res.status(200).json(visitors);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
+const getAllVisitors = catchAsyncErrors(async (req, res) => {
+  const visitors = await Visitor.find();
+  res.status(200).json(visitors);
+});
 
-const getVisitorById = async (req, res) => {
+const getVisitorById = catchAsyncErrors(async (req, res) => {
   res.json(res.visitor);
-};
+});
 
-const createVisitor = async (req, res) => {
+const createVisitor = catchAsyncErrors(async (req, res) => {
   const { name, phoneNumber, visitDate, type, status, photoUrl, entryCode } =
     req.body;
 
@@ -27,15 +25,11 @@ const createVisitor = async (req, res) => {
     entryCode,
   });
 
-  try {
-    const newVisitor = await visitor.save();
-    res.status(201).json(newVisitor);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
-};
+  const newVisitor = await visitor.save();
+  res.status(201).json(newVisitor);
+});
 
-const updateVisitor = async (req, res) => {
+const updateVisitor = catchAsyncErrors(async (req, res) => {
   const fields = [
     "name",
     "phoneNumber",
@@ -52,37 +46,23 @@ const updateVisitor = async (req, res) => {
     }
   });
 
-  try {
-    const updatedVisitor = await res.visitor.save();
-    res.json(updatedVisitor);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
-};
+  const updatedVisitor = await res.visitor.save();
+  res.json(updatedVisitor);
+});
 
-const deleteVisitor = async (req, res) => {
-  try {
-    await res.visitor.deleteOne();
-    res.json({ message: "Visitor deleted" });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
+const deleteVisitor = catchAsyncErrors(async (req, res) => {
+  await res.visitor.deleteOne();
+  res.json({ message: "Visitor deleted" });
+});
 
-const getVisitor = async (req, res, next) => {
-  let visitor;
-  try {
-    visitor = await Visitor.findById(req.params.id);
-    if (visitor == null) {
-      return res.status(404).json({ message: "Visitor not found" });
-    }
-  } catch (error) {
-    return res.status(500).json({ message: error.message });
+const getVisitor = catchAsyncErrors(async (req, res, next) => {
+  const visitor = await Visitor.findById(req.params.id);
+  if (visitor == null) {
+    return next(new ErrorHandler("Visitor not found", 404));
   }
-
   res.visitor = visitor;
   next();
-};
+});
 
 export {
   getVisitor,

@@ -1,19 +1,17 @@
 import Facility from "../models/facility.js";
+import catchAsyncErrors from "../middlewares/catchAsyncErrors.js";
+import ErrorHandler from "../utils/ErrorHandler.js";
 
-const getAllFacilities = async (req, res) => {
-  try {
-    const facilities = await Facility.find();
-    res.status(200).json(facilities);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
+const getAllFacilities = catchAsyncErrors(async (req, res) => {
+  const facilities = await Facility.find();
+  res.status(200).json(facilities);
+});
 
-const getFacilityById = async (req, res) => {
+const getFacilityById = catchAsyncErrors(async (req, res) => {
   res.json(res.facility);
-};
+});
 
-const createFacility = async (req, res) => {
+const createFacility = catchAsyncErrors(async (req, res) => {
   const {
     name,
     imageUrl,
@@ -40,15 +38,11 @@ const createFacility = async (req, res) => {
     closeTime,
   });
 
-  try {
-    await facility.save();
-    res.status(201).json(facility);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
-};
+  await facility.save();
+  res.status(201).json(facility);
+});
 
-const updateFacility = async (req, res) => {
+const updateFacility = catchAsyncErrors(async (req, res) => {
   if (req.body.name != null) {
     res.facility.name = req.body.name;
   }
@@ -80,38 +74,24 @@ const updateFacility = async (req, res) => {
     res.facility.closeTime = req.body.closeTime;
   }
 
-  try {
-    const updatedFacility = await res.facility.save();
-    res.json(updatedFacility);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
-};
+  const updatedFacility = await res.facility.save();
+  res.json(updatedFacility);
+});
 
-const deleteFacility = async (req, res) => {
-  try {
-    await res.facility.deleteOne();
-    res.json({ message: "Facility deleted" });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
+const deleteFacility = catchAsyncErrors(async (req, res) => {
+  await res.facility.deleteOne();
+  res.json({ message: "Facility deleted" });
+});
 
 // Middleware
-const getFacility = async (req, res, next) => {
-  let facility;
-  try {
-    facility = await Facility.findById(req.params.id);
-    if (facility == null) {
-      return res.status(404).json({ message: "Facility not found" });
-    }
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+const getFacility = catchAsyncErrors(async (req, res, next) => {
+  const facility = await Facility.findById(req.params.id);
+  if (facility == null) {
+    return next(new ErrorHandler("Facility not found", 404));
   }
-
   res.facility = facility;
   next();
-};
+});
 
 export {
   getFacility,

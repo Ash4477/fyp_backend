@@ -1,19 +1,17 @@
 import Reservation from "../models/reservation.js";
+import catchAsyncErrors from "../middlewares/catchAsyncErrors.js";
+import ErrorHandler from "../utils/ErrorHandler.js";
 
-const getAllReservations = async (req, res) => {
-  try {
-    const reservations = await Reservation.find();
-    res.status(200).json(reservations);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
+const getAllReservations = catchAsyncErrors(async (req, res) => {
+  const reservations = await Reservation.find();
+  res.status(200).json(reservations);
+});
 
-const getReservationById = async (req, res) => {
+const getReservationById = catchAsyncErrors(async (req, res) => {
   res.json(res.reservation);
-};
+});
 
-const createReservation = async (req, res) => {
+const createReservation = catchAsyncErrors(async (req, res) => {
   const { facilityId, residentId, date, durationInHours } = req.body;
   const reservation = new Reservation({
     facilityId,
@@ -21,15 +19,11 @@ const createReservation = async (req, res) => {
     date,
     durationInHours,
   });
-  try {
-    await reservation.save();
-    res.status(201).json(reservation);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
-};
+  await reservation.save();
+  res.status(201).json(reservation);
+});
 
-const updateReservation = async (req, res) => {
+const updateReservation = catchAsyncErrors(async (req, res) => {
   if (req.body.facilityId != null) {
     res.reservation.facilityId = req.body.facilityId;
   }
@@ -43,38 +37,24 @@ const updateReservation = async (req, res) => {
     res.reservation.durationInHours = req.body.durationInHours;
   }
 
-  try {
-    const updatedReservation = await res.reservation.save();
-    res.json(updatedReservation);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
-};
+  const updatedReservation = await res.reservation.save();
+  res.json(updatedReservation);
+});
 
-const deleteReservation = async (req, res) => {
-  try {
-    await res.reservation.deleteOne();
-    res.json({ message: "Reservation deleted" });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
+const deleteReservation = catchAsyncErrors(async (req, res) => {
+  await res.reservation.deleteOne();
+  res.json({ message: "Reservation deleted" });
+});
 
 // Middleware
-const getReservation = async (req, res, next) => {
-  let reservation;
-  try {
-    reservation = await Reservation.findById(req.params.id);
-    if (reservation == null) {
-      return res.status(404).json({ message: "Reservation not found" });
-    }
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+const getReservation = catchAsyncErrors(async (req, res, next) => {
+  const reservation = await Reservation.findById(req.params.id);
+  if (reservation == null) {
+    return next(new ErrorHandler("Reservation not found", 404));
   }
-
   res.reservation = reservation;
   next();
-};
+});
 
 export {
   getReservation,

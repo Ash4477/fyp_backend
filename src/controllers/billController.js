@@ -1,22 +1,20 @@
 import Bill from "../models/bill.js";
+import catchAsyncErrors from "../middlewares/catchAsyncErrors.js";
+import ErrorHandler from "../utils/ErrorHandler.js";
 
 // Get all bills
-const getAllBills = async (req, res) => {
-  try {
-    const bills = await Bill.find();
-    res.status(200).json(bills);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
+const getAllBills = catchAsyncErrors(async (req, res) => {
+  const bills = await Bill.find();
+  res.status(200).json(bills);
+});
 
 // Get bill by ID
-const getBillById = async (req, res) => {
+const getBillById = catchAsyncErrors(async (req, res) => {
   res.json(res.bill);
-};
+});
 
 // Create a new bill
-const createBill = async (req, res) => {
+const createBill = catchAsyncErrors(async (req, res) => {
   const { title, dueDate, amount, isCleared } = req.body;
 
   const bill = new Bill({
@@ -26,16 +24,12 @@ const createBill = async (req, res) => {
     isCleared,
   });
 
-  try {
-    const newBill = await bill.save();
-    res.status(201).json(newBill);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
-};
+  const newBill = await bill.save();
+  res.status(201).json(newBill);
+});
 
 // Update an existing bill
-const updateBill = async (req, res) => {
+const updateBill = catchAsyncErrors(async (req, res) => {
   const { title, dueDate, amount, isCleared } = req.body;
 
   if (title != null) res.bill.title = title;
@@ -43,39 +37,25 @@ const updateBill = async (req, res) => {
   if (amount != null) res.bill.amount = amount;
   if (isCleared != null) res.bill.isCleared = isCleared;
 
-  try {
-    const updatedBill = await res.bill.save();
-    res.json(updatedBill);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
-};
+  const updatedBill = await res.bill.save();
+  res.json(updatedBill);
+});
 
 // Delete a bill
-const deleteBill = async (req, res) => {
-  try {
-    await res.bill.deleteOne();
-    res.json({ message: "Bill deleted" });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
+const deleteBill = catchAsyncErrors(async (req, res) => {
+  await res.bill.deleteOne();
+  res.json({ message: "Bill deleted" });
+});
 
 // Middleware to fetch bill by ID
-const getBill = async (req, res, next) => {
-  let bill;
-  try {
-    bill = await Bill.findById(req.params.id);
-    if (bill == null) {
-      return res.status(404).json({ message: "Bill not found" });
-    }
-  } catch (error) {
-    return res.status(500).json({ message: error.message });
+const getBill = catchAsyncErrors(async (req, res, next) => {
+  const bill = await Bill.findById(req.params.id);
+  if (bill == null) {
+    return next(new ErrorHandler("Bill not found", 404));
   }
-
   res.bill = bill;
   next();
-};
+});
 
 export {
   getBill,

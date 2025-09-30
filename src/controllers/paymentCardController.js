@@ -1,19 +1,17 @@
 import PaymentCard from "../models/paymentCard.js";
+import catchAsyncErrors from "../middlewares/catchAsyncErrors.js";
+import ErrorHandler from "../utils/ErrorHandler.js";
 
-const getAllCards = async (req, res) => {
-  try {
-    const cards = await PaymentCard.find();
-    res.status(200).json(cards);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
+const getAllCards = catchAsyncErrors(async (req, res) => {
+  const cards = await PaymentCard.find();
+  res.status(200).json(cards);
+});
 
-const getCardById = async (req, res) => {
+const getCardById = catchAsyncErrors(async (req, res) => {
   res.json(res.card);
-};
+});
 
-const createCard = async (req, res) => {
+const createCard = catchAsyncErrors(async (req, res) => {
   const { name, creditCardNumber, expiryMonth, expiryYear, cvv, brand, color } =
     req.body;
 
@@ -27,15 +25,11 @@ const createCard = async (req, res) => {
     color,
   });
 
-  try {
-    await card.save();
-    res.status(201).json(card);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
-};
+  await card.save();
+  res.status(201).json(card);
+});
 
-const updateCard = async (req, res) => {
+const updateCard = catchAsyncErrors(async (req, res) => {
   if (req.body.name != null) {
     res.card.name = req.body.name;
   }
@@ -58,38 +52,24 @@ const updateCard = async (req, res) => {
     res.card.color = req.body.color;
   }
 
-  try {
-    const updatedCard = await res.card.save();
-    res.json(updatedCard);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
-};
+  const updatedCard = await res.card.save();
+  res.json(updatedCard);
+});
 
-const deleteCard = async (req, res) => {
-  try {
-    await res.card.deleteOne();
-    res.json({ message: "Card deleted" });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
+const deleteCard = catchAsyncErrors(async (req, res) => {
+  await res.card.deleteOne();
+  res.json({ message: "Card deleted" });
+});
 
 // Middleware
-const getCard = async (req, res, next) => {
-  let card;
-  try {
-    card = await PaymentCard.findById(req.params.id);
-    if (card == null) {
-      return res.status(404).json({ message: "Card not found" });
-    }
-  } catch (error) {
-    return res.status(500).json({ message: error.message });
+const getCard = catchAsyncErrors(async (req, res, next) => {
+  const card = await PaymentCard.findById(req.params.id);
+  if (card == null) {
+    return next(new ErrorHandler("Card not found", 404));
   }
-
   res.card = card;
   next();
-};
+});
 
 export {
   getCard,
