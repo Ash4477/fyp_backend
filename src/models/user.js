@@ -35,9 +35,19 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    socialStats: {
+      totalFollowers: { type: Number, default: 0 },
+      totalFollowing: { type: Number, default: 0 },
+      followers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+      following: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }]
+    },
+    sellerStats: {
+      totalProducts: { type: Number, default: 0 },
+      itemsSold: { type: Number, default: 0 },
+    },
     role: {
       type: String,
-      enum: ["RESIDENT", "ADMIN", "SECURITY", "MAINTENANCE"],
+      enum: ["RESIDENT", "ADMIN", "MODERATOR",],
       default: "RESIDENT",
       required: true,
     },

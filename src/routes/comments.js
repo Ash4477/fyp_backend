@@ -7,12 +7,13 @@ import {
   updateComment,
   deleteComment,
 } from "../controllers/commentController.js";
+import { isUserAuthenticated } from "../middlewares/auth.js";
 
 const router = express.Router();
 
 // All comments for a specific post
 router.get("/post/:postId", getAllComments);
-router.post("/post/:postId", createComment);
+router.post("/post/:postId", isUserAuthenticated, createComment);
 
 // Specific comment operations
 router.get("/:id", getComment, getCommentById);

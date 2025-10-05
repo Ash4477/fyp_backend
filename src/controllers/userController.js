@@ -323,6 +323,103 @@ const getUserById = catchAsyncErrors(async (req, res, next) => {
   });
 });
 
+// Get users
+const getUsers = catchAsyncErrors(async (req, res) => {
+  const { query } = req.query;
+  if (query) {
+    User.find({ 
+      name: { 
+        $regex: query, 
+        $options: 'i' 
+      } 
+    })
+    .select('name profilePicture unitNumber')
+    .then(users => res.json(users))
+    .catch(error => {
+      res.status(500).json({ error: 'Failed to search users' });
+    });
+  } else {
+    User.find()
+      .select('name profilePicture unitNumber')
+      .then(users => res.json(users))
+      .catch(error => {
+        res.status(500).json({ error: 'Failed to fetch users' });
+      });
+  }
+});
+
+const toggleFollowUser = catchAsyncErrors(async (req, res) => {
+  const { userId } = req.params; // User to follow/unfollow
+  const currentUserId = req.user.id; // Current authenticated user
+
+  // Prevent users from following themselves
+  if (userId === currentUserId) {
+    return res.status(400).json({
+      success: false,
+      message: 'You cannot follow yourself'
+    });
+  }
+
+  try {
+    // Find both users
+    const [userToFollow, currentUser] = await Promise.all([
+      User.findById(userId),
+      User.findById(currentUserId)
+    ]);
+
+    if (!userToFollow || !currentUser) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    const isCurrentlyFollowing = currentUser.socialStats.following.includes(userId);
+    let message = '';
+
+    if (isCurrentlyFollowing) {
+      // Unfollow logic
+      currentUser.socialStats.following.pull(userId);
+      currentUser.socialStats.totalFollowing -= 1;
+      
+      userToFollow.socialStats.followers.pull(currentUserId);
+      userToFollow.socialStats.totalFollowers -= 1;
+      
+      message = 'Unfollowed successfully';
+    } else {
+      // Follow logic
+      currentUser.socialStats.following.push(userId);
+      currentUser.socialStats.totalFollowing += 1;
+      
+      userToFollow.socialStats.followers.push(currentUserId);
+      userToFollow.socialStats.totalFollowers += 1;
+      
+      message = 'Followed successfully';
+    }
+
+    // Save both users
+    await Promise.all([
+      currentUser.save(),
+      userToFollow.save()
+    ]);
+
+    res.status(200).json({
+      success: true,
+      message,
+      isFollowing: !isCurrentlyFollowing,
+      followersCount: userToFollow.socialStats.totalFollowers,
+      followingCount: currentUser.socialStats.totalFollowing
+    });
+
+  } catch (error) {
+    console.error('Follow/Unfollow error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to follow/unfollow user'
+    });
+  }
+});
+
 export {
   createUser,
   activateUser,
@@ -335,4 +432,6 @@ export {
   updateEmergencyContact,
   changePassword,
   getUserById,
+  getUsers,
+  toggleFollowUser,
 };

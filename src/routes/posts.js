@@ -1,23 +1,38 @@
-import express from "express";
+import express from 'express';
 import {
-  getComment,
-  getAllComments,
-  getCommentById,
-  createComment,
-  updateComment,
-  deleteComment,
-} from "../controllers/commentController.js";
-import { protect } from "../middleware/auth.js";
+  getPost,
+  getAllPosts,
+  getPostById,
+  createPost,
+  updatePost,
+  deletePost,
+  likePost,
+  getUserPosts,
+} from '../controllers/postController.js';
+import { isUserAuthenticated } from '../middlewares/auth.js';
+import upload from '../multer.js';
 
 const router = express.Router();
 
-// All comments for a specific post
-router.get("/post/:postId", getAllComments);
-router.post("/post/:postId", protect, createComment);
+// Get all posts
+router.get('/', getAllPosts);
 
-// Specific comment operations
-router.get("/:id", getComment, getCommentById);
-router.put("/:id", protect, getComment, updateComment);
-router.delete("/:id", protect, getComment, deleteComment);
+// Get user's posts
+router.get('/user/:userId', getUserPosts);
+
+// Create a new post
+router.post('/', isUserAuthenticated, upload.array('images'), createPost);
+
+// Get post by ID
+router.get('/:id', getPost, getPostById);
+
+// Update a post
+router.put('/:id', isUserAuthenticated, getPost, updatePost);
+
+// Delete a post
+router.delete('/:id', isUserAuthenticated, getPost, deletePost);
+
+// Like a post
+router.post('/:id/like', isUserAuthenticated, getPost, likePost);
 
 export default router;

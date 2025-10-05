@@ -22,6 +22,8 @@ const createComment = catchAsyncErrors(async (req, res) => {
   const author = req.user.id;
   const postId = req.params.postId;
 
+
+
   const comment = new Comment({
     author,
     post: postId,

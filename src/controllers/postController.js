@@ -1,3 +1,4 @@
+import path from "path";
 import Post from "../models/post.js";
 import Comment from "../models/comment.js";
 import catchAsyncErrors from "../middlewares/catchAsyncErrors.js";
@@ -5,11 +6,25 @@ import ErrorHandler from "../utils/ErrorHandler.js";
 
 // Get all posts
 const getAllPosts = catchAsyncErrors(async (req, res) => {
-  const posts = await Post.find()
-    .populate("author", "name profilePicture unitNumber")
-    .sort({ createdAt: -1 });
-  res.status(200).json(posts);
-});
+    const {query} = req.query;
+    if (query) {
+      const posts = await Post.find({
+        $or: [
+          { description: { $regex: query, $options: 'i' } },
+        ]
+      })
+      .populate('author', 'name profilePicture unitNumber')
+      .sort({ createdAt: -1 });
+      
+      res.json(posts);
+    } else {
+      const posts = await Post.find()
+        .populate('author', 'name profilePicture unitNumber')
+        .sort({ createdAt: -1 });
+      res.json(posts);
+    }
+  }
+);
 
 // Get post by ID
 const getPostById = catchAsyncErrors(async (req, res) => {
@@ -18,13 +33,16 @@ const getPostById = catchAsyncErrors(async (req, res) => {
 
 // Create a new post
 const createPost = catchAsyncErrors(async (req, res) => {
-  const { description, images } = req.body;
+  const { description } = req.body;
   const author = req.user.id;
+
+  // Get uploaded image URLs - use the same path format as profile picture
+  const images = req.files ? req.files.map(file => path.join("uploads", file.filename)) : [];
 
   const post = new Post({
     author,
     description,
-    images: images || [],
+    images: images, // Use the same path format: "uploads/filename.jpg"
   });
 
   const newPost = await post.save();

@@ -13,6 +13,8 @@ import {
   updateEmergencyContact,
   changePassword,
   getUserById,
+  getUsers,
+  toggleFollowUser,
 } from "../controllers/userController.js";
 
 const router = express.Router();
@@ -39,6 +41,8 @@ router.post("/register", upload.single("file"), createUser);
 router.post("/activation", activateUser);
 router.post("/resend-activation", resendActivationCode);
 router.post("/login", loginUser);
+router.post("/follow/:userId", isUserAuthenticated, toggleFollowUser);
 router.get("/:id", getUserById);
+router.get("/", getUsers);
 
 export default router;
