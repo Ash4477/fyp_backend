@@ -14,6 +14,10 @@ import maintenanceTicketsRouter from "./routes/maintenanceTickets.js";
 import billsRouter from "./routes/bills.js";
 import paymentCardsRouter from "./routes/paymentCards.js";
 import visitorsRouter from "./routes/visitors.js";
+import postsRouter from "./routes/posts.js";
+import commentsRouter from "./routes/comments.js";
+import productsRouter from "./routes/products.js";
+import servicesRouter from "./routes/services.js";
 
 dotenv.config();
 const app = express();
@@ -36,6 +40,10 @@ app.use("/api/maintenance_tickets", maintenanceTicketsRouter);
 app.use("/api/bills", billsRouter);
 app.use("/api/payment_cards", paymentCardsRouter);
 app.use("/api/visitors", visitorsRouter);
+app.use("/api/posts", postsRouter);
+app.use("/api/comments", commentsRouter);
+app.use("/api/products", productsRouter);
+app.use("/api/services", servicesRouter);
 
 app.use(ErrorHandler);
 
