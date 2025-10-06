@@ -18,6 +18,7 @@ import postsRouter from "./routes/posts.js";
 import commentsRouter from "./routes/comments.js";
 import productsRouter from "./routes/products.js";
 import servicesRouter from "./routes/services.js";
+import ordersRouter from "./routes/orders.js";
 
 dotenv.config();
 const app = express();
@@ -44,6 +45,7 @@ app.use("/api/posts", postsRouter);
 app.use("/api/comments", commentsRouter);
 app.use("/api/products", productsRouter);
 app.use("/api/services", servicesRouter);
+app.use("/api/orders", ordersRouter);
 
 app.use(ErrorHandler);
 
