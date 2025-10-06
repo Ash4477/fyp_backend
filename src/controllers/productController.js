@@ -1,6 +1,7 @@
 import Product from "../models/product.js";
 import catchAsyncErrors from "../middlewares/catchAsyncErrors.js";
 import ErrorHandler from "../utils/ErrorHandler.js";
+import User from "../models/user.js";
 
 // Get all products
 const getAllProducts = catchAsyncErrors(async (req, res) => {
@@ -49,6 +50,10 @@ const createProduct = catchAsyncErrors(async (req, res) => {
   });
 
   const newProduct = await product.save();
+  await User.findByIdAndUpdate(sellerId, {
+    $inc: { "sellerStats.totalProducts": 1 },
+  });
+
   await newProduct.populate("sellerId", "name profilePicture unitNumber");
   res.status(201).json(newProduct);
 });
@@ -72,6 +77,9 @@ const updateProduct = catchAsyncErrors(async (req, res) => {
 // Delete a product
 const deleteProduct = catchAsyncErrors(async (req, res) => {
   await res.product.deleteOne();
+  await User.findByIdAndUpdate(res.user.id, {
+    $inc: { "sellerStats.totalProducts": -1 },
+  });
   res.json({ message: "Product deleted" });
 });
 
