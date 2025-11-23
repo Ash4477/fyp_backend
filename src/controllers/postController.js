@@ -3,28 +3,26 @@ import Post from "../models/post.js";
 import Comment from "../models/comment.js";
 import catchAsyncErrors from "../middlewares/catchAsyncErrors.js";
 import ErrorHandler from "../utils/ErrorHandler.js";
+import { checkContentSafety } from "../utils/aiModerator.js";
 
 // Get all posts
 const getAllPosts = catchAsyncErrors(async (req, res) => {
-    const {query} = req.query;
-    if (query) {
-      const posts = await Post.find({
-        $or: [
-          { description: { $regex: query, $options: 'i' } },
-        ]
-      })
-      .populate('author', 'name profilePicture unitNumber')
+  const { query } = req.query;
+  if (query) {
+    const posts = await Post.find({
+      $or: [{ description: { $regex: query, $options: "i" } }],
+    })
+      .populate("author", "name profilePicture unitNumber")
       .sort({ createdAt: -1 });
-      
-      res.json(posts);
-    } else {
-      const posts = await Post.find()
-        .populate('author', 'name profilePicture unitNumber')
-        .sort({ createdAt: -1 });
-      res.json(posts);
-    }
+
+    res.json(posts);
+  } else {
+    const posts = await Post.find()
+      .populate("author", "name profilePicture unitNumber")
+      .sort({ createdAt: -1 });
+    res.json(posts);
   }
-);
+});
 
 // Get post by ID
 const getPostById = catchAsyncErrors(async (req, res) => {
@@ -37,7 +35,9 @@ const createPost = catchAsyncErrors(async (req, res) => {
   const author = req.user.id;
 
   // Get uploaded image URLs - use the same path format as profile picture
-  const images = req.files ? req.files.map(file => path.join("uploads", file.filename)) : [];
+  const images = req.files
+    ? req.files.map((file) => path.join("uploads", file.filename))
+    : [];
 
   const post = new Post({
     author,
@@ -46,6 +46,25 @@ const createPost = catchAsyncErrors(async (req, res) => {
   });
 
   const newPost = await post.save();
+
+  // AI CHECK FOR MODERATION
+  checkContentSafety(description, "Social Post")
+    .then(async (aiResult) => {
+      if (!aiResult.isSafe) {
+        console.log(
+          `[Moderation] Post ${newPost._id} flagged: ${aiResult.flaggedCategory}`
+        );
+        await ModerationCase.create({
+          targetId: newPost._id,
+          targetModel: "Post",
+          reason: aiResult.flaggedCategory, // e.g. "Hate Speech"
+          flaggedContentSnippet: description.substring(0, 150),
+          aiConfidence: aiResult.confidence,
+        });
+      }
+    })
+    .catch((err) => console.error("Moderation Trigger Failed:", err));
+
   await newPost.populate("author", "name profilePicture unitNumber");
   res.status(201).json(newPost);
 });

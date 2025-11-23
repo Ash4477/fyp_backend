@@ -2,6 +2,11 @@ import { Schema, model } from "mongoose";
 
 const maintenanceTicketSchema = new Schema(
   {
+    requester: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
     title: {
       type: String,
       required: true,

@@ -6,24 +6,27 @@ import User from "../models/user.js";
 // Get all products
 const getAllProducts = catchAsyncErrors(async (req, res) => {
   const { query, category } = req.query;
-  
+
   let filter = {};
-  
+
   if (query) {
     filter.$or = [
-      { title: { $regex: query, $options: 'i' } },
-      { description: { $regex: query, $options: 'i' } }
+      { title: { $regex: query, $options: "i" } },
+      { description: { $regex: query, $options: "i" } },
     ];
   }
-  
+
   if (category) {
     filter.category = category;
   }
 
   const products = await Product.find(filter)
-    .populate('sellerId', 'name profilePicture unitNumber sellerStats.totalProducts sellerStats.itemsSold')
+    .populate(
+      "sellerId",
+      "name profilePicture unitNumber sellerStats.totalProducts sellerStats.itemsSold"
+    )
     .sort({ createdAt: -1 });
-  
+
   res.json(products);
 });
 
@@ -38,7 +41,9 @@ const createProduct = catchAsyncErrors(async (req, res) => {
   const sellerId = req.user.id;
 
   // Get uploaded image URLs
-  const images = req.files ? req.files.map(file => `uploads/${file.filename}`) : [];
+  const images = req.files
+    ? req.files.map((file) => `uploads/${file.filename}`)
+    : [];
 
   const product = new Product({
     sellerId,
@@ -50,6 +55,29 @@ const createProduct = catchAsyncErrors(async (req, res) => {
   });
 
   const newProduct = await product.save();
+
+  // --- AI MODERATION TRIGGER ---
+  // Combine title and description for context
+  const textToScan = `Product Title: ${title}. Description: ${description}`;
+
+  checkContentSafety(textToScan, "Marketplace Product")
+    .then(async (aiResult) => {
+      if (!aiResult.isSafe) {
+        console.log(
+          `[Moderation] Product ${newProduct._id} flagged: ${aiResult.flaggedCategory}`
+        );
+        await ModerationCase.create({
+          targetId: newProduct._id,
+          targetModel: "Product",
+          reason: aiResult.flaggedCategory,
+          flaggedContentSnippet: textToScan.substring(0, 150),
+          aiConfidence: aiResult.confidence,
+        });
+      }
+    })
+    .catch((err) => console.error("Moderation Trigger Failed:", err));
+  // -----------------------------
+
   await User.findByIdAndUpdate(sellerId, {
     $inc: { "sellerStats.totalProducts": 1 },
   });
@@ -95,7 +123,7 @@ const getUserProducts = catchAsyncErrors(async (req, res) => {
 // Update product status
 const updateProductStatus = catchAsyncErrors(async (req, res) => {
   const { status } = req.body;
-  
+
   if (status != null) res.product.status = status;
 
   const updatedProduct = await res.product.save();

@@ -9,6 +9,20 @@ import sendToken from "../utils/jwtToken.js";
 // Temporary storage for activation codes (in production, use Redis or database)
 const activationCodes = new Map();
 
+// Get current user profile
+const getProfile = catchAsyncErrors(async (req, res, next) => {
+  const user = await User.findById(req.user.id);
+
+  if (!user) {
+    return next(new ErrorHandler("User not found", 404));
+  }
+
+  res.status(200).json({
+    success: true,
+    user,
+  });
+});
+
 // Create user (registration with email activation)
 const createUser = catchAsyncErrors(async (req, res, next) => {
   const { name, email, password, phoneNumber, unitNumber } = req.body;
@@ -327,23 +341,23 @@ const getUserById = catchAsyncErrors(async (req, res, next) => {
 const getUsers = catchAsyncErrors(async (req, res) => {
   const { query } = req.query;
   if (query) {
-    User.find({ 
-      name: { 
-        $regex: query, 
-        $options: 'i' 
-      } 
+    User.find({
+      name: {
+        $regex: query,
+        $options: "i",
+      },
     })
-    .select('name profilePicture unitNumber')
-    .then(users => res.json(users))
-    .catch(error => {
-      res.status(500).json({ error: 'Failed to search users' });
-    });
+      .select("name profilePicture unitNumber")
+      .then((users) => res.json(users))
+      .catch((error) => {
+        res.status(500).json({ error: "Failed to search users" });
+      });
   } else {
     User.find()
-      .select('name profilePicture unitNumber')
-      .then(users => res.json(users))
-      .catch(error => {
-        res.status(500).json({ error: 'Failed to fetch users' });
+      .select("name profilePicture unitNumber")
+      .then((users) => res.json(users))
+      .catch((error) => {
+        res.status(500).json({ error: "Failed to fetch users" });
       });
   }
 });
@@ -356,7 +370,7 @@ const toggleFollowUser = catchAsyncErrors(async (req, res) => {
   if (userId === currentUserId) {
     return res.status(400).json({
       success: false,
-      message: 'You cannot follow yourself'
+      message: "You cannot follow yourself",
     });
   }
 
@@ -364,63 +378,188 @@ const toggleFollowUser = catchAsyncErrors(async (req, res) => {
     // Find both users
     const [userToFollow, currentUser] = await Promise.all([
       User.findById(userId),
-      User.findById(currentUserId)
+      User.findById(currentUserId),
     ]);
 
     if (!userToFollow || !currentUser) {
       return res.status(404).json({
         success: false,
-        message: 'User not found'
+        message: "User not found",
       });
     }
 
-    const isCurrentlyFollowing = currentUser.socialStats.following.includes(userId);
-    let message = '';
+    const isCurrentlyFollowing =
+      currentUser.socialStats.following.includes(userId);
+    let message = "";
 
     if (isCurrentlyFollowing) {
       // Unfollow logic
       currentUser.socialStats.following.pull(userId);
       currentUser.socialStats.totalFollowing -= 1;
-      
+
       userToFollow.socialStats.followers.pull(currentUserId);
       userToFollow.socialStats.totalFollowers -= 1;
-      
-      message = 'Unfollowed successfully';
+
+      message = "Unfollowed successfully";
     } else {
       // Follow logic
       currentUser.socialStats.following.push(userId);
       currentUser.socialStats.totalFollowing += 1;
-      
+
       userToFollow.socialStats.followers.push(currentUserId);
       userToFollow.socialStats.totalFollowers += 1;
-      
-      message = 'Followed successfully';
+
+      message = "Followed successfully";
     }
 
     // Save both users
-    await Promise.all([
-      currentUser.save(),
-      userToFollow.save()
-    ]);
+    await Promise.all([currentUser.save(), userToFollow.save()]);
 
     res.status(200).json({
       success: true,
       message,
       isFollowing: !isCurrentlyFollowing,
       followersCount: userToFollow.socialStats.totalFollowers,
-      followingCount: currentUser.socialStats.totalFollowing
+      followingCount: currentUser.socialStats.totalFollowing,
     });
-
   } catch (error) {
-    console.error('Follow/Unfollow error:', error);
+    console.error("Follow/Unfollow error:", error);
     res.status(500).json({
       success: false,
-      message: 'Failed to follow/unfollow user'
+      message: "Failed to follow/unfollow user",
     });
   }
 });
 
+// ADMIN FUNCTIONS
+
+const adminGetAllUsers = catchAsyncErrors(async (req, res, next) => {
+  const users = await User.find().sort({ createdAt: -1 });
+
+  res.status(200).json({
+    success: true,
+    users,
+  });
+});
+
+const adminCreateUser = catchAsyncErrors(async (req, res, next) => {
+  const { name, email, password, phoneNumber, unitNumber, role } = req.body;
+
+  // Check if user already exists
+  const userEmail = await User.findOne({ email });
+  if (userEmail) {
+    // If a file was uploaded, delete it
+    if (req.file) {
+      const filePath = path.join("uploads", req.file.filename);
+      fs.unlink(filePath, (err) => {
+        if (err) console.error("Error deleting file:", err);
+      });
+    }
+    return next(new ErrorHandler("User already exists", 400));
+  }
+
+  // Check for required fields
+  if (!name || !email || !password || !phoneNumber || !unitNumber || !role) {
+    if (req.file) {
+      const filePath = path.join("uploads", req.file.filename);
+      fs.unlink(filePath, (err) => {
+        if (err) console.error("Error deleting file:", err);
+      });
+    }
+    return next(new ErrorHandler("Please provide all required fields", 400));
+  }
+
+  // Check for valid role
+  if (!["RESIDENT", "ADMIN", "MODERATOR"].includes(role)) {
+    if (req.file) {
+      const filePath = path.join("uploads", req.file.filename);
+      fs.unlink(filePath, (err) => {
+        if (err) console.error("Error deleting file:", err);
+      });
+    }
+    return next(new ErrorHandler(`Role "${role}" is not valid`, 400));
+  }
+
+  const profilePicture = req.file
+    ? path.join("uploads", req.file.filename)
+    : null;
+
+  // Create user (password will be hashed by the 'pre-save' hook)
+  const user = await User.create({
+    name,
+    email,
+    password,
+    phoneNumber,
+    unitNumber,
+    role,
+    profilePicture,
+  });
+
+  // Don't send token, admin is just creating a user, not logging them in
+  res.status(201).json({
+    success: true,
+    user,
+  });
+});
+
+const adminUpdateUser = catchAsyncErrors(async (req, res, next) => {
+  const { name, email, phoneNumber, unitNumber } = req.body;
+
+  const user = await User.findById(req.params.id);
+
+  if (!user) {
+    return next(
+      new ErrorHandler(`User not found with id: ${req.params.id}`, 404)
+    );
+  }
+
+  // Update fields if they are provided
+  user.email = email || user.email;
+  user.name = name || user.name;
+  user.phoneNumber = phoneNumber || user.phoneNumber;
+  user.unitNumber = unitNumber || user.unitNumber;
+  // Note: We are NOT allowing role to be changed, as per your request.
+
+  await user.save();
+
+  res.status(200).json({
+    success: true,
+    user,
+  });
+});
+
+const adminDeleteUser = catchAsyncErrors(async (req, res, next) => {
+  const user = await User.findById(req.params.id);
+
+  if (!user) {
+    return next(
+      new ErrorHandler(`User not found with id: ${req.params.id}`, 404)
+    );
+  }
+
+  // Delete profile picture from filesystem if it exists
+  if (user.profilePicture) {
+    const filePath = user.profilePicture;
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
+  }
+
+  // Delete user from database
+  await user.deleteOne();
+
+  res.status(200).json({
+    success: true,
+    message: "User deleted successfully",
+  });
+});
+
 export {
+  adminGetAllUsers,
+  adminCreateUser,
+  adminUpdateUser,
+  adminDeleteUser,
+  getProfile,
   createUser,
   activateUser,
   resendActivationCode,

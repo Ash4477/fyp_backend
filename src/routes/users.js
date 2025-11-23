@@ -1,6 +1,6 @@
 import express from "express";
 import upload from "../multer.js";
-import { isUserAuthenticated } from "../middlewares/auth.js";
+import { isUserAuthenticated, authorizeRoles } from "../middlewares/auth.js";
 import {
   createUser,
   activateUser,
@@ -15,6 +15,11 @@ import {
   getUserById,
   getUsers,
   toggleFollowUser,
+  adminGetAllUsers,
+  adminCreateUser,
+  adminUpdateUser,
+  adminDeleteUser,
+  getProfile,
 } from "../controllers/userController.js";
 
 const router = express.Router();
@@ -36,7 +41,38 @@ router.put(
 );
 router.put("/change-password", isUserAuthenticated, changePassword);
 
+// Admin Routes
+router.get(
+  "/admin/all",
+  isUserAuthenticated,
+  authorizeRoles("ADMIN", "MODERATOR"),
+  adminGetAllUsers
+);
+
+router.post(
+  "/admin/create",
+  isUserAuthenticated,
+  authorizeRoles("ADMIN", "MODERATOR"),
+  upload.single("file"), // Allow profile pic upload on creation
+  adminCreateUser
+);
+
+router.put(
+  "/admin/update/:id",
+  isUserAuthenticated,
+  authorizeRoles("ADMIN", "MODERATOR"),
+  adminUpdateUser
+);
+
+router.delete(
+  "/admin/delete/:id",
+  isUserAuthenticated,
+  authorizeRoles("ADMIN", "MODERATOR"),
+  adminDeleteUser
+);
+
 // Public routes
+router.post("/me", isUserAuthenticated, getProfile);
 router.post("/register", upload.single("file"), createUser);
 router.post("/activation", activateUser);
 router.post("/resend-activation", resendActivationCode);

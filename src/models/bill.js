@@ -11,6 +11,10 @@ const billSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    description: {
+      type: String,
+      required: false,
+    },
     dueDate: {
       type: Date,
       required: true,
@@ -21,11 +25,26 @@ const billSchema = new mongoose.Schema(
     },
     isCleared: {
       type: Boolean,
-      required: true,
       default: false,
+    },
+    clearedAt: {
+      type: Date,
+      default: null,
+    },
+    billType: {
+      type: String,
+      enum: ["MAINTENANCE", "UTILITY", "FACILITY", "PENALTY", "OTHER"],
+      default: "OTHER",
+    },
+    month: {
+      type: String, // e.g., "2024-01" for January 2024
+      required: true,
     },
   },
   { timestamps: true }
 );
+
+billSchema.index({ user: 1, dueDate: -1 });
+billSchema.index({ isCleared: 1, dueDate: 1 });
 
 export default mongoose.model("Bill", billSchema);

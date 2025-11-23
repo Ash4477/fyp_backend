@@ -7,6 +7,12 @@ const getAllReservations = catchAsyncErrors(async (req, res) => {
   res.status(200).json(reservations);
 });
 
+const getReservationsByFacility = catchAsyncErrors(async (req, res) => {
+  const { facilityId } = req.params;
+  const reservations = await Reservation.find({ facilityId });
+  res.status(200).json(reservations);
+});
+
 const getReservationById = catchAsyncErrors(async (req, res) => {
   res.json(res.reservation);
 });
@@ -63,4 +69,5 @@ export {
   createReservation,
   updateReservation,
   deleteReservation,
+  getReservationsByFacility,
 };

@@ -19,6 +19,10 @@ import commentsRouter from "./routes/comments.js";
 import productsRouter from "./routes/products.js";
 import servicesRouter from "./routes/services.js";
 import ordersRouter from "./routes/orders.js";
+import paymentsRouter from "./routes/payments.js";
+import reportRouter from "./routes/reports.js";
+import moderationRouter from "./routes/moderationCases.js";
+import areaRouter from "./routes/areas.js";
 
 dotenv.config();
 const app = express();
@@ -46,9 +50,21 @@ app.use("/api/comments", commentsRouter);
 app.use("/api/products", productsRouter);
 app.use("/api/services", servicesRouter);
 app.use("/api/orders", ordersRouter);
+app.use("/api/payments", paymentsRouter);
+app.use("/api/reports", reportRouter);
+app.use("/api/moderation", moderationRouter);
+app.use("/api/areas", areaRouter);
+
+app.use("/success", (req, res) => {
+  res.send("Payment successful");
+});
+
+app.use("/cancel", (req, res) => {
+  res.send("Payment cancelled");
+});
 
 app.use(ErrorHandler);
 
-app.listen(3000, "0.0.0.0", () => {
-  console.log("Server is running on port 3000");
+app.listen(4000, "0.0.0.0", () => {
+  console.log("Server is running on port 4000");
 });

@@ -4,7 +4,15 @@ import ErrorHandler from "../utils/ErrorHandler.js";
 
 // GET all tickets
 const getAllTickets = catchAsyncErrors(async (req, res) => {
-  const tickets = await MaintenanceTicket.find();
+  const tickets = await MaintenanceTicket.find()
+    .populate("requester", "name profilePicture unitNumber")
+    .sort({ createdAt: -1 });
+  res.status(200).json(tickets);
+});
+
+const getUserTickets = catchAsyncErrors(async (req, res) => {
+  const userId = req.user.id;
+  const tickets = await MaintenanceTicket.find({ requester: userId });
   res.status(200).json(tickets);
 });
 
@@ -16,12 +24,14 @@ const getTicketById = catchAsyncErrors(async (req, res) => {
 // POST create ticket
 const createTicket = catchAsyncErrors(async (req, res) => {
   const { title, description, status, type, createdAt, closedAt } = req.body;
+  const requesterId = req.user.id;
 
   const ticket = new MaintenanceTicket({
     title,
     description,
     status,
     type,
+    requester: requesterId,
     createdAt: createdAt || new Date(),
     closedAt: closedAt || null,
   });
@@ -52,7 +62,10 @@ const deleteTicket = catchAsyncErrors(async (req, res) => {
 
 // Middleware to get a ticket by ID
 const getTicket = catchAsyncErrors(async (req, res, next) => {
-  const ticket = await MaintenanceTicket.findById(req.params.id);
+  const ticket = await MaintenanceTicket.findById(req.params.id).populate(
+    "requester",
+    "name profilePicture unitNumber"
+  );
   if (ticket == null) {
     return next(new ErrorHandler("Maintenance ticket not found", 404));
   }
@@ -63,6 +76,7 @@ const getTicket = catchAsyncErrors(async (req, res, next) => {
 export {
   getTicket,
   getAllTickets,
+  getUserTickets,
   getTicketById,
   createTicket,
   updateTicket,

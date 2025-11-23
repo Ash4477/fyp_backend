@@ -7,22 +7,34 @@ const getAllVisitors = catchAsyncErrors(async (req, res) => {
   res.status(200).json(visitors);
 });
 
+const getResidentVisitors = catchAsyncErrors(async (req, res) => {
+  const visitors = await Visitor.find({ host: req.user._id }).sort({
+    createdAt: -1,
+  });
+
+  res.status(200).json(visitors);
+});
+
 const getVisitorById = catchAsyncErrors(async (req, res) => {
   res.json(res.visitor);
 });
 
 const createVisitor = catchAsyncErrors(async (req, res) => {
-  const { name, phoneNumber, visitDate, type, status, photoUrl, entryCode } =
-    req.body;
+  const { name, phoneNumber, visitDate, type, status, photoUrl } = req.body;
+  let { entryCode } = req.body;
+  if (!entryCode) {
+    entryCode = Math.floor(100000 + Math.random() * 900000).toString();
+  }
 
   const visitor = new Visitor({
     name,
     phoneNumber,
     visitDate,
     type,
-    status,
+    status: status || "ACTIVE",
     photoUrl,
     entryCode,
+    host: req.user._id,
   });
 
   const newVisitor = await visitor.save();
@@ -67,6 +79,7 @@ const getVisitor = catchAsyncErrors(async (req, res, next) => {
 export {
   getVisitor,
   getAllVisitors,
+  getResidentVisitors,
   getVisitorById,
   createVisitor,
   updateVisitor,
