@@ -5,16 +5,12 @@ import {
   addBannedPerson,
   unbanPerson,
 } from "../controllers/bannedPersonController.js";
+import upload from "../multer.js";
 
 const router = express.Router();
 
 router.get("/", getBannedPersons);
-router.post(
-  "/",
-  isUserAuthenticated,
-  authorizeRoles("ADMIN", "MODERATOR"),
-  addBannedPerson
-);
+router.post("/", upload.single("image"), addBannedPerson);
 router.delete(
   "/:id",
   isUserAuthenticated,

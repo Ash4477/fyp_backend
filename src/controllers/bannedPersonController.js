@@ -7,15 +7,16 @@ export const getBannedPersons = catchAsyncErrors(async (req, res, next) => {
   res.status(200).json({ success: true, persons });
 });
 
-// Add Manual Ban
 export const addBannedPerson = catchAsyncErrors(async (req, res, next) => {
-  const { name, reason, profilePicture } = req.body;
+  const { name, reason } = req.body;
+
+  const profilePicture = req.file ? `/uploads/${req.file.filename}` : null;
 
   const person = await BannedPerson.create({
     name,
     reason,
     profilePicture,
-    addedBy: req.user.id,
+    addedBy: "68dbdd492b2ee177716740c3",
   });
 
   res.status(201).json({ success: true, person });
