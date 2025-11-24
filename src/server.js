@@ -30,6 +30,8 @@ import areaRouter from "./routes/areas.js";
 import emergencyRouter from "./routes/emergencies.js";
 import chatRouter from "./routes/chat.js";
 import adsRouter from "./routes/ads.js";
+import alertsRouter from "./routes/alerts.js";
+import bannedRouter from "./routes/bannedPersons.js";
 
 dotenv.config();
 connectDB();
@@ -105,6 +107,8 @@ app.use("/api/areas", areaRouter);
 app.use("/api/emergencies", emergencyRouter);
 app.use("/api/chat", chatRouter);
 app.use("/api/ads", adsRouter);
+app.use("/api/alerts", alertsRouter);
+app.use("/api/banned-persons", bannedRouter);
 
 app.use("/success", (req, res) => {
   res.send("Payment successful");
