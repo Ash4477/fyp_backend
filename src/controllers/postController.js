@@ -1,6 +1,7 @@
 import path from "path";
 import Post from "../models/post.js";
 import Comment from "../models/comment.js";
+import ModerationCase from "../models/moderationCase.js";
 import catchAsyncErrors from "../middlewares/catchAsyncErrors.js";
 import ErrorHandler from "../utils/ErrorHandler.js";
 import { checkContentSafety } from "../utils/aiModerator.js";

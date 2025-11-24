@@ -1,11 +1,8 @@
-import { GoogleGenerativeAI } from "@google/generative-ai";
-
-// Initialize Gemini
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+import { GoogleGenAI } from "@google/genai";
 
 export const checkContentSafety = async (text, type) => {
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const ai = new GoogleGenAI({});
 
     const prompt = `
       You are a content moderation AI for a residential community app. 
@@ -22,9 +19,11 @@ export const checkContentSafety = async (text, type) => {
       }
     `;
 
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    const textResponse = response.text();
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: prompt,
+    });
+    const textResponse = response.text;
 
     // Clean up markdown if Gemini adds it (e.g., ```json ... ```)
     const cleanedText = textResponse
