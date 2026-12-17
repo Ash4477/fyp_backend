@@ -2,7 +2,10 @@ import Stripe from "stripe";
 import catchAsyncErrors from "../middlewares/catchAsyncErrors.js";
 import { confirmOrderPayment } from "../services/orderService.js";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+// Card payments are optional: without a key the rest of the API still runs
+const stripe = process.env.STRIPE_SECRET_KEY
+  ? new Stripe(process.env.STRIPE_SECRET_KEY)
+  : null;
 
 // ✅ Step 1: Create Checkout Session
 export const createCheckoutSession = catchAsyncErrors(async (req, res) => {
