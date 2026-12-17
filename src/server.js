@@ -120,7 +120,7 @@ app.use("/cancel", (req, res) => {
 
 app.use(ErrorHandler);
 
-const PORT = 4000;
+const PORT = process.env.PORT || 4000;
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`Server is running on port ${PORT}`);
 });
